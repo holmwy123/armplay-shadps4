@@ -50,6 +50,16 @@ jobs:
           set -euo pipefail
           if [ -f armplay/apply_patch.py ]; then python3 armplay/apply_patch.py core; fi
 
+      - name: Restore build cache
+        uses: actions/cache/restore@v4
+        with:
+          path: |
+            core/runtime/build/shadps4-arm64
+            core/runtime/build/fexcore-smoke-build
+            core/runtime/build/host-tools
+          key: build-${{ env.CORE_COMMIT }}-${{ github.run_id }}
+          restore-keys: build-${{ env.CORE_COMMIT }}-
+
       - name: Build (Debian trixie, cross to arm64)
         run: |
           set -euo pipefail
@@ -62,9 +72,20 @@ jobs:
               bash runtime/scripts/install-debian-runtime-deps.sh
               mkdir -p /usr/include
               [ -f /usr/include/vulkan/vk_icd.h ] || cp -r externals/vulkan-headers/include/vulkan /usr/include/
+              [ -d /usr/include/vk_video ] || cp -r externals/vulkan-headers/include/vk_video /usr/include/
               bash runtime/scripts/build-runtime-debian.sh
               chown -R '"$(id -u):$(id -g)"' /workspace
             ' 2>&1 | tee build.log
+
+      - name: Save build cache
+        if: always()
+        uses: actions/cache/save@v4
+        with:
+          path: |
+            core/runtime/build/shadps4-arm64
+            core/runtime/build/fexcore-smoke-build
+            core/runtime/build/host-tools
+          key: build-${{ env.CORE_COMMIT }}-${{ github.run_id }}
 
       - name: Collect
         run: |
