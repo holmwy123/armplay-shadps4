@@ -60,6 +60,8 @@ jobs:
               apt-get install -y -qq --no-install-recommends git ca-certificates >/dev/null
               git config --global --add safe.directory "*"
               bash runtime/scripts/install-debian-runtime-deps.sh
+              mkdir -p /usr/include
+              [ -f /usr/include/vulkan/vk_icd.h ] || cp -r externals/vulkan-headers/include/vulkan /usr/include/
               bash runtime/scripts/build-runtime-debian.sh
               chown -R '"$(id -u):$(id -g)"' /workspace
             ' 2>&1 | tee build.log
