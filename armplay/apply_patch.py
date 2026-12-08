@@ -40,3 +40,17 @@ patch(
     "    }\n",
     "ArmPlay: the Vortek relay has no vkSetDebugUtilsObjectNameEXT",
 )
+
+
+# 2. thread stacks have a no-access guard page (so a stack overflow is caught). When two stacks sit next to each other the
+#    guest memory manager reports them as ONE writable range, and the host-side check then refused the range because the
+#    guard page inside it is not writable (error 13, "FEX guest callback pthread start failed at stage 1"). Minecraft
+#    starts several threads, so it died on the first one placed next to another. A no-access page inside the range is fine:
+#    the guest faults if it touches it, which is what a guard page is for.
+patch(
+    "src/core/fex/fex_guest_engine.cpp",
+    "    if (range.Writable && (permissions[1] != 'w' || permissions[2] == 'x')) {\n",
+    "    const bool armplayGuardPage = permissions[0] == '-' && permissions[1] == '-' && permissions[2] == '-';\n"
+    "    if (range.Writable && !armplayGuardPage && (permissions[1] != 'w' || permissions[2] == 'x')) {\n",
+    "armplayGuardPage",
+)
