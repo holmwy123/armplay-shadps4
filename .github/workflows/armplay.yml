@@ -94,6 +94,7 @@ jobs:
           cp core/android/BachataS4/app/src/main/assets/runtime/runtime.zip out/
           cp core/android/BachataS4/app/src/main/assets/runtime/manifest.json out/
           (cd core/android/BachataS4/core/runtime/src/main/jniLibs/arm64-v8a && zip -q -r "$GITHUB_WORKSPACE/out/jnilibs.zip" .)
+          python3 armplay/split.py out/runtime.zip out/manifest.json out
           (zip -q -r out/source-changes.zip armplay .github core-commit.txt)
           ls -la out
           unzip -l out/jnilibs.zip
