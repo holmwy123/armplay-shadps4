@@ -124,3 +124,32 @@ patch(
     "    VULKAN_HPP_DEFAULT_DISPATCHER.init(*device);\n" + _inc,
     "Vulkan command slots filled from the driver",
 )
+
+
+# 6. crash reporter: it runs on EVERY signal, including the many harmless ones the emulator handles itself (memory-write
+#    tracking), so a long session filled the log with tens of thousands of register dumps and the real ending was lost.
+#    Report only the first 30, and print a backtrace (function names) for the first 3 so a real crash names the code.
+patch(
+    "src/common/crash_reporter.cpp",
+    "#include <cstdint>\n#include <cstdlib>\n#include <cstring>\n",
+    "#include <cstdint>\n#include <cstdlib>\n#include <cstring>\n#ifndef _WIN32\n#include <atomic>\n#include <execinfo.h>\n#endif\n",
+    "#include <execinfo.h>",
+)
+patch(
+    "src/common/crash_reporter.cpp",
+    "    if (!gCrashReporterEnabled || raw_context == nullptr) return;\n\n    int fd = STDOUT_FILENO;\n",
+    "    if (!gCrashReporterEnabled || raw_context == nullptr) return;\n\n    int fd = STDOUT_FILENO;\n"
+    "#ifndef _WIN32\n"
+    "    // ArmPlay: cap the output, and name the code for the first few reports\n"
+    "    static std::atomic<int> armplay_reports{0};\n"
+    "    const int armplay_n = armplay_reports.fetch_add(1);\n"
+    "    if (armplay_n >= 30) return;\n"
+    "    if (armplay_n < 3) {\n"
+    "        void* frames[40];\n"
+    "        const int nframes = backtrace(frames, 40);\n"
+    "        safe_write_str(fd, \"\\n[Bachata.Crash] backtrace:\\n\");\n"
+    "        backtrace_symbols_fd(frames, nframes, fd);\n"
+    "    }\n"
+    "#endif\n",
+    "ArmPlay: cap the output, and name the code",
+)
