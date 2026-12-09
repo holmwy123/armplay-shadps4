@@ -114,3 +114,13 @@ patch(
     "    vertex_input_dynamic_state = false;  // ArmPlay: Vortek has no vkCmdSetVertexInputEXT\n",
     "ArmPlay: Vortek has no vkCmdSetVertexInputEXT",
 )
+
+
+# 5. empty Vulkan-Hpp command slots (see armplay/fill_slots.inc): fill them from the driver, or a do-nothing stub
+_inc = pathlib.Path(__file__).with_name("fill_slots.inc").read_text(encoding="utf-8")
+patch(
+    "src/video_core/renderer_vulkan/vk_instance.cpp",
+    "    VULKAN_HPP_DEFAULT_DISPATCHER.init(*device);\n",
+    "    VULKAN_HPP_DEFAULT_DISPATCHER.init(*device);\n" + _inc,
+    "Vulkan command slots filled from the driver",
+)
