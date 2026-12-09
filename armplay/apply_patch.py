@@ -103,3 +103,14 @@ patch(
     "    }\n",
     "ArmPlay: ask the driver for the two functions directly",
 )
+
+
+# 4. VK_EXT_vertex_input_dynamic_state: Vortek reports the extension but has no vkCmdSetVertexInputEXT, so the first draw called
+#    address 0 (second phone run: pc=0, return address in BindVertexBuffers, the call before the vertex buffers are bound,
+#    Minecraft). Don't ask for the extension: the emulator then uses its normal fixed vertex input and bindVertexBuffers2.
+patch(
+    "src/video_core/renderer_vulkan/vk_instance.cpp",
+    "    vertex_input_dynamic_state = add_extension(VK_EXT_VERTEX_INPUT_DYNAMIC_STATE_EXTENSION_NAME);\n",
+    "    vertex_input_dynamic_state = false;  // ArmPlay: Vortek has no vkCmdSetVertexInputEXT\n",
+    "ArmPlay: Vortek has no vkCmdSetVertexInputEXT",
+)
