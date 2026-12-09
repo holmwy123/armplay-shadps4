@@ -54,3 +54,52 @@ patch(
     "    if (range.Writable && !armplayGuardPage && (permissions[1] != 'w' || permissions[2] == 'x')) {\n",
     "armplayGuardPage",
 )
+
+
+# 3. BufferCache::BindVertexBuffers called vkCmdBindVertexBuffers / vkCmdBindVertexBuffers2 through the Vulkan-Hpp dispatcher.
+#    Through the Vortek relay one of those slots is empty, so the call jumped to address 0 (found with the crash registers on
+#    the phone: lr inside BindVertexBuffers, pc=0, Minecraft). The source already has resolvers that ask vkGetDeviceProcAddr
+#    directly (vk_dispatch_reload.h) but nothing calls them. Use them here, and never call a function that was not found.
+patch(
+    "src/video_core/buffer_cache/buffer_cache.cpp",
+    '#include "video_core/buffer_cache/vertex_buffer_bind_path.h"\n',
+    '#include "video_core/buffer_cache/vertex_buffer_bind_path.h"\n#include "video_core/buffer_cache/vk_dispatch_reload.h"\n',
+    '#include "video_core/buffer_cache/vk_dispatch_reload.h"',
+)
+patch(
+    "src/video_core/buffer_cache/buffer_cache.cpp",
+    "    if (bind_path == VertexBufferBindPath::Core) {\n"
+    "        cmdbuf.bindVertexBuffers(0, num_buffers, host_buffers.data(), host_offsets.data());\n"
+    "    } else {\n"
+    "        cmdbuf.bindVertexBuffers2(0, num_buffers, host_buffers.data(), host_offsets.data(),\n"
+    "                                  host_sizes.data(), host_strides.data());\n"
+    "    }\n",
+    "    // ArmPlay: ask the driver for the two functions directly (the Vulkan-Hpp slots are empty through the Vortek relay)\n"
+    "    static PFN_vkCmdBindVertexBuffers armplay_bind1 = nullptr;\n"
+    "    static PFN_vkCmdBindVertexBuffers2 armplay_bind2 = nullptr;\n"
+    "    static bool armplay_resolved = false;\n"
+    "    if (!armplay_resolved) {\n"
+    "        armplay_resolved = true;\n"
+    "        const VkDevice raw_dev = static_cast<VkDevice>(instance.GetDevice());\n"
+    "        const auto gdpa = VULKAN_HPP_DEFAULT_DISPATCHER.vkGetDeviceProcAddr;\n"
+    "        const char* src = \"none\";\n"
+    "        armplay_bind1 = BachataResolveBindVB(raw_dev, gdpa);\n"
+    "        armplay_bind2 = BachataResolveBindVB2(raw_dev, gdpa, &src);\n"
+    "        LOG_INFO(Render_Vulkan, \"ArmPlay: vertex buffer binding: bind1={} bind2={} ({})\",\n"
+    "                 fmt::ptr(reinterpret_cast<void*>(armplay_bind1)),\n"
+    "                 fmt::ptr(reinterpret_cast<void*>(armplay_bind2)), src);\n"
+    "    }\n"
+    "    const VkCommandBuffer raw_cmd = static_cast<VkCommandBuffer>(cmdbuf);\n"
+    "    const VkBuffer* raw_buffers = reinterpret_cast<const VkBuffer*>(host_buffers.data());\n"
+    "    const VkDeviceSize* raw_offsets = reinterpret_cast<const VkDeviceSize*>(host_offsets.data());\n"
+    "    if (bind_path == VertexBufferBindPath::Core && armplay_bind1) {\n"
+    "        armplay_bind1(raw_cmd, 0, static_cast<u32>(num_buffers), raw_buffers, raw_offsets);\n"
+    "    } else if (armplay_bind2) {\n"
+    "        armplay_bind2(raw_cmd, 0, static_cast<u32>(num_buffers), raw_buffers, raw_offsets,\n"
+    "                      reinterpret_cast<const VkDeviceSize*>(host_sizes.data()),\n"
+    "                      reinterpret_cast<const VkDeviceSize*>(host_strides.data()));\n"
+    "    } else if (armplay_bind1) {\n"
+    "        armplay_bind1(raw_cmd, 0, static_cast<u32>(num_buffers), raw_buffers, raw_offsets);\n"
+    "    }\n",
+    "ArmPlay: ask the driver for the two functions directly",
+)
